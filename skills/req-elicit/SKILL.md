@@ -137,7 +137,7 @@ questions for the next round of step 3. Relay only them, not the rest of its rep
 
 ### 5. Review
 
-Run `req-reviewer` on the touched modules. It evaluates only `draft` REQs, which here means the
+Run `req-reviewer` on the touched modules (`lint_requirements.py --changed` lists the touched IDs). It evaluates only `draft` REQs, which here means the
 new ones and the existing ones the idea changed, so untouched REQs are never re-reviewed. With
 many REQs, run it once per module, in parallel. Its report has one line per *approvable* REQ
 and full detail only for the others, each observation marked `wording` or `behavior`. Then sort

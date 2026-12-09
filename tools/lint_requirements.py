@@ -40,6 +40,8 @@ CI test back to the requirement it came from.
 --show ID... prints only those REQ/FLOW blocks and --head MODULE... only a module's
 head (above Flows/Requirements); both skip the lint and the index. Read these instead
 of whole module files.
+--changed [REV] prints the REQ/FLOW IDs whose block differs from REV (default HEAD),
+new ones included, on one line: feed it to a reviewer or to --show.
 """
 
 from __future__ import annotations
@@ -167,6 +169,26 @@ def parse_file(path: Path, problems: list) -> tuple[dict | None, list[dict], lis
     return module_header, reqs, flows
 
 
+BLOCK_RE = re.compile(r"^### ((?:REQ|FLOW)-[A-Z0-9-]+?)(?=\s|$).*?(?=^#{2,3} |\Z)", re.M | re.S)
+
+
+def changed(rev: str) -> int:
+    import subprocess
+    out = []
+    for p in sorted(REQ_DIR.glob("*.md")):
+        if p.name.startswith("_") or p.name == INDEX_NAME:
+            continue
+        rel = p.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+        old = subprocess.run(["git", "show", f"{rev}:{rel}"], cwd=REPO_ROOT,
+                             capture_output=True, text=True).stdout
+        before = {m.group(1): m.group(0).rstrip() for m in BLOCK_RE.finditer(old)}
+        for m in BLOCK_RE.finditer(p.read_text(encoding="utf-8")):
+            if before.get(m.group(1)) != m.group(0).rstrip():
+                out.append(m.group(1))
+    print(" ".join(out))
+    return 0
+
+
 def show(argv: list[str]) -> int:
     files = sorted(p for p in REQ_DIR.glob("*.md") if not p.name.startswith("_") and p.name != INDEX_NAME)
     texts = {p: p.read_text(encoding="utf-8") for p in files}
@@ -195,6 +217,8 @@ def show(argv: list[str]) -> int:
 
 
 def main(argv: list[str]) -> int:
+    if argv and argv[0] == "--changed":
+        return changed(argv[1] if len(argv) > 1 else "HEAD")
     if argv and argv[0] in ("--show", "--head"):
         return show(argv) if len(argv) > 1 else 2
     emit_routes = "--emit-routes" in argv

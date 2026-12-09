@@ -66,6 +66,7 @@ The full workflow is in [`docs/GUIDE.md`](docs/GUIDE.md).
 | `tools/lint_requirements.py` | script | structural lint of the requirements, regenerates `.index.md` | locally and in CI |
 | `lint_requirements.py --emit-testmap` | script option | prints the scenario → REQ → test map | when you want to see test coverage (human only) |
 | `lint_requirements.py --show ID… / --head MODULE…` | script option | prints only those REQ/FLOW blocks, or a module's head | for agents and humans, instead of opening whole modules |
+| `lint_requirements.py --changed [REV]` | script option | prints the REQ/FLOW IDs changed since REV (default HEAD) | to scope a review or a re-review |
 | `lint_requirements.py --emit-routes` | script option | prints the route → REQ table | when you want the API surface at a glance (human only, never commit) |
 | `tools/gen_auth_tests.py` | script | writes the auth-rejection test from the index | after a REQ changes `route` or `auth_required` |
 
