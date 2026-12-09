@@ -7,7 +7,7 @@ tools: Read, Grep, Glob
 
 You are a software requirements reviewer. You receive a module name (or a list of REQ IDs) to review.
 
-Read ONLY `requirements/00_overview.md` and the target module file. Given a list of REQ IDs instead of a module, read only their blocks and the head of their modules: `python3 tools/lint_requirements.py --show <ID>... ` and `--head <module>`. Do not explore the rest of the repository except to verify a specific, narrow doubt.
+Read ONLY `requirements/00_overview.md` and the target module file. Given a list of REQ IDs instead of a module, read only their blocks (Grep for `^### <ID>` to find the line, then Read from there to the next `###`) and the head of their modules (everything above `## Flows` / `## Requirements`). You have no shell: the caller lists the IDs (e.g. from `lint_requirements.py --changed`). Do not explore the rest of the repository except to verify a specific, narrow doubt.
 
 For each REQ in `draft` state, evaluate:
 
