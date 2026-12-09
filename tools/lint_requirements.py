@@ -37,6 +37,9 @@ Every run rewrites requirements/.index.md (generated, committed, do not edit).
 never an artifact to commit.
 --emit-testmap prints scenario -> REQ -> test rows to stdout: use it to go from a red
 CI test back to the requirement it came from.
+--show ID... prints only those REQ/FLOW blocks and --head MODULE... only a module's
+head (above Flows/Requirements); both skip the lint and the index. Read these instead
+of whole module files.
 """
 
 from __future__ import annotations
@@ -164,7 +167,36 @@ def parse_file(path: Path, problems: list) -> tuple[dict | None, list[dict], lis
     return module_header, reqs, flows
 
 
+def show(argv: list[str]) -> int:
+    files = sorted(p for p in REQ_DIR.glob("*.md") if not p.name.startswith("_") and p.name != INDEX_NAME)
+    texts = {p: p.read_text(encoding="utf-8") for p in files}
+    missing = []
+    if argv[0] == "--head":
+        for mod in argv[1:]:
+            p = next((p for p in files if p.stem == mod
+                      or re.search(rf"^module:\s*{re.escape(mod)}\s*$", texts[p], re.M)), None)
+            if p is None:
+                missing.append(mod)
+                continue
+            cut = re.search(r"^## (Flows|Requirements)\b", texts[p], re.M)
+            print(f"==> {p.name} (head)\n{texts[p][:cut.start() if cut else None].rstrip()}\n")
+    else:
+        for rid in argv[1:]:
+            for p, t in texts.items():
+                m = re.search(rf"^### {re.escape(rid)}\b.*?(?=^#{{2,3}} |\Z)", t, re.M | re.S)
+                if m:
+                    print(f"==> {p.name}:{line_of(t, m.start())}\n{m.group(0).rstrip()}\n")
+                    break
+            else:
+                missing.append(rid)
+    for x in missing:
+        print(f"not found: {x}", file=sys.stderr)
+    return 1 if missing else 0
+
+
 def main(argv: list[str]) -> int:
+    if argv and argv[0] in ("--show", "--head"):
+        return show(argv) if len(argv) > 1 else 2
     emit_routes = "--emit-routes" in argv
     emit_testmap = "--emit-testmap" in argv
     problems: list[tuple[str, str, str]] = []  # (code, location, message)

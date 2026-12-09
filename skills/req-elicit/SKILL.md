@@ -18,6 +18,10 @@ short and dense, because a long reply buries the one decision the user has to ma
 - **You do not write requirement files.** Drafting REQs inline fills your context with text you
   will not read again, and a long session then loses the overview through summarization. The
   `req-writer` agent writes each round's decisions in one batch; you keep the overview.
+- **One fresh writer per batch.** A writer kept alive across rounds accumulates context, and
+  every message re-reads all of it: by the third round a two-line fix costs a quarter of a
+  million tokens. The batch lives in a checklist file, so the writer needs no history, and an
+  interrupted batch resumes from the first unticked item with a new agent.
 - **The user sees only the decisions.** Wording, structure and lint fixes are yours. Missing
   behavior and conflicts are theirs, because only they know the domain.
 - **Approval is delegated.** By invoking this skill, the user delegates to it the approval of
@@ -38,13 +42,12 @@ present. Do not open whole module files: they are the largest thing in the repo 
 one is irrelevant to the idea. For each module the idea touches, read only its head, everything
 above `## Flows` (or `## Requirements`): purpose, out of scope, domain entities, invariant rules,
 glossary. That is where module-wide conflicts live, and it is a few percent of the file.
+`lint_requirements.py --head <module>...` prints exactly that.
 
 Split the idea into journeys, and pass each one to `flow-coverage` as a module name plus numbered
 steps in prose. It returns one line per step (the matching REQ, `(partial)` or `???`) and, when
 found, `DRIFT` and `SAME-STATE` lines. When you need a REQ's actual text to judge a conflict, read
-only that REQ's block (from its `###` heading to the next one), never the module around it.
-
-Start `req-writer` in the background now, so it is ready after the first round.
+only that REQ's block, never the module around it: `lint_requirements.py --show <ID>...`.
 
 ### 2. Find the problems
 
@@ -107,11 +110,27 @@ no cost, so the user has to do the analysis you were supposed to do.
 
 ### 4. Write
 
-Send `req-writer` **one message per round** with every decision taken: FLOWs in
-`/agentspec:flow-new` format, REQs in `/agentspec:req-new` format, changes to existing REQs, new
-glossary terms, parked questions for `PENDING.md`. Remind it of two rules: new REQs are `draft`,
-and a changed `approved`/`implemented`/`tested` REQ goes back to `draft` with a changelog line.
-It runs the lint.
+Write **one batch file per round**, `docs/req-batch.md` (not committed; overwrite the previous
+one), as a checklist: one `- [ ]` item per REQ or FLOW to create or change, with every decision
+taken: FLOWs in `/agentspec:flow-new` format, REQs in `/agentspec:req-new` format, changes to
+existing REQs, new glossary terms, parked questions for `PENDING.md`. Each item must stand alone:
+the writer has no other history. Then launch a **new** `req-writer` in the background on that
+file. Remind it of two rules: new REQs are `draft`, and a changed
+`approved`/`implemented`/`tested` REQ goes back to `draft` with a changelog line. It ticks each
+item as done and runs the lint.
+
+If the batch is interrupted (usage limit, crash), launch a new writer on the same file: it starts
+from the first unticked item. Do not resume a finished writer for a follow-up; a fix of a few
+lines that changes no behavior you apply yourself and then run the lint, anything larger is the
+next batch file.
+
+**Parallel batches.** When a round is large (roughly 10+ items in each of several modules), split
+it into one file per module, `docs/req-batch-<module>.md`, and launch one writer per file at once.
+Two writers must never edit the same file, so an item that touches several modules (an overview
+invariant and the REQs that cite it, a cross-module rename) goes entirely into one batch, and
+`00_overview.md` belongs to at most one batch. Tell each writer it is a parallel batch. When all
+of them are done, run the lint yourself: fix small problems directly, anything larger is the
+next batch. With small rounds a single writer is cheaper: each agent pays its own start-up.
 
 Its report lists open points first: decisions it found ambiguous or in conflict. These are
 questions for the next round of step 3. Relay only them, not the rest of its report.
@@ -120,16 +139,15 @@ questions for the next round of step 3. Relay only them, not the rest of its rep
 
 Run `req-reviewer` on the touched modules. It evaluates only `draft` REQs, which here means the
 new ones and the existing ones the idea changed, so untouched REQs are never re-reviewed. With
-many REQs, run it once per module. Ask it for one line per *approvable* REQ and full detail
-only for the ones that need revision: its default report gives every REQ a full section, and
-most of that text is a pass you will not read. Then sort its report:
+many REQs, run it once per module, in parallel. Its report has one line per *approvable* REQ
+and full detail only for the others, each observation marked `wording` or `behavior`. Then sort
+it:
 
-- observations with a concrete correction that changes no behavior (wording, scenario names,
-  structure, a Description longer than one sentence) go to `req-writer` in one batch, without
-  asking;
-- REQs with the verdict *approvable* and no open observation: tell `req-writer` to set them to
-  `approved`, stating that the user confirmed it through this skill's delegation, since it
-  changes a status only on human confirmation;
+- `wording` observations (wording, scenario names, structure, a Description longer than one
+  sentence) go into the next batch file, without asking;
+- REQs with the verdict *approvable* and no open observation: an item of the batch file sets
+  them to `approved`, stating that the user confirmed it through this skill's delegation, since
+  the writer changes a status only on human confirmation;
 - missing edge cases, conflicts and anything that changes behavior go back to step 3.
 
 Repeat steps 3–5 until only parked REQs are still `draft`. Stop after 3 reviewer passes. If
@@ -147,7 +165,7 @@ false positives: dismiss those yourself, and handle the rest as in step 5.
 
 ### 7. Close
 
-1. Through `req-writer`, set to `approved` each FLOW whose steps all point to an approved or
+1. Through a last batch file, set to `approved` each FLOW whose steps all point to an approved or
    implemented REQ. A FLOW that still has a `???` step stays `draft`.
 2. At the top of the idea file, add the FLOW and REQ IDs it produced and any open `PENDING.md`
    items. The file is outside `requirements/`, so you edit it yourself.

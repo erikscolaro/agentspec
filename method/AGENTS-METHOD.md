@@ -8,7 +8,8 @@ Before writing any code, in order:
 
 1. Read `requirements/00_overview.md` (global context, actors, cross-cutting invariants)
 2. Read the module file(s) involved in the task (`requirements/<module>.md`). To locate a REQ
-   across modules, read `requirements/.index.md` first (generated, one line per REQ) instead of
+   across modules, read `requirements/.index.md` first (generated, one line per REQ; then
+   `lint_requirements.py --show <ID>...` for the blocks you need) instead of
    opening every module file.
 3. If the modules you read contain `pending_refs`, flag it (resolution happens via `/agentspec:req-resolve`)
 4. Check the `status` of the REQs the task touches:
@@ -49,7 +50,7 @@ Before writing any code, in order:
 | `/agentspec:req-audit` | skill, Sonnet | audit ONE module for defects between REQs; report only |
 | `/agentspec:req-resolve` | skill, explicit invocation only | resolve `pending_refs` into `depends_on` |
 | `req-reviewer` | read-only subagent | review `draft` REQs: report only, no file or status changes |
-| `req-writer` | background subagent | writes decisions already taken with the human into the REQs; one message per decision batch, never decides |
+| `req-writer` | background subagent | writes decisions already taken with the human into the REQs; a fresh agent per batch file (checklist), never decides |
 | `tools/lint_requirements.py` | script | structural validation; runs via hook and in CI |
 | `tools/gen_auth_tests.py` | script | writes the auth-rejection test from the index; never hand-edit its output |
 

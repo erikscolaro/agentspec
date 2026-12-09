@@ -10,7 +10,7 @@ existing REQ that specifies it.
 
 1. Read `requirements/.index.md` (one line per REQ: `id | module | status | auth | route | title | aliases | flows`).
    Match on title, aliases and route — the step and the REQ will rarely share wording.
-2. Open a REQ block in its module file only to settle a doubt between candidates. Do not read whole modules.
+2. Open a REQ block only to settle a doubt between candidates, with `python3 tools/lint_requirements.py --show <ID>...`. Do not read whole modules.
 3. Ignore `deprecated` REQs, but say so if one is the only match.
 
 Output, one line per step, nothing else:
